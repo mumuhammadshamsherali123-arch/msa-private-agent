@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MSA Private Agent</title><meta name="theme-color" content="#0c1220"><link rel="icon" type="image/webp" href="icon.webp"><link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#0c1220;--c:#141c2e;--t:#e9eefc;--m:#8b97b5;--a:#f2c14e;--ok:#3ecf8e;--er:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px/1.5 system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
+.hid{display:none!important}button{font:inherit;border:0;border-radius:12px;padding:10px 14px;background:var(--a);color:#1a1300;font-weight:600}
+button.g{background:var(--c);color:var(--t);border:1px solid #243049}input,textarea{width:100%;font:inherit;background:var(--c);color:var(--t);border:1px solid #243049;border-radius:12px;padding:10px}
+#lock{margin:auto;width:min(92%,360px);text-align:center}#lock img{width:96px;height:96px;border-radius:24px}#lock input{margin:8px 0;text-align:center;font-size:20px;letter-spacing:4px}
+.m{color:var(--m);font-size:13px}.er{color:var(--er);min-height:22px}
+header{padding:12px 16px;display:flex;align-items:center;gap:10px;border-bottom:1px solid #1d2842}header img{width:32px;height:32px;border-radius:9px}header b{flex:1}
+main{flex:1;overflow:auto;padding:12px 16px}nav{display:flex;border-top:1px solid #1d2842;background:var(--c)}nav button{flex:1;background:none;color:var(--m);border-radius:0;font-size:13px;padding:12px 2px}nav button.on{color:var(--a)}
+.b{max-width:85%;padding:9px 12px;border-radius:14px;margin:6px 0;white-space:pre-wrap;word-break:break-word}.u{background:#243a66;margin-left:auto}.a{background:var(--c)}
+.row{display:flex;gap:8px;margin:8px 0}.card{background:var(--c);border-radius:14px;padding:12px;margin:8px 0;display:flex;gap:10px;align-items:center}.card .x{flex:1;min-width:0}
+.ic{width:48px;height:48px;border-radius:12px;background:#243049;object-fit:cover}a.bt{background:var(--a);color:#1a1300;padding:7px 12px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px}
+.done{text-decoration:line-through;color:var(--m)}
+</style></head><body>
+<div id="lock"><img src="icon.webp" alt=""><h2>MSA Private Agent</h2><p class="m" id="lm"></p>
+<input id="p1" type="password" autocomplete="off" placeholder="PIN / पासवर्ड"><input id="p2" class="hid" type="password" autocomplete="off" placeholder="दोबारा लिखो">
+<div class="er" id="le"></div><button id="lb" style="width:100%">खोलो</button></div>
+<div id="app" class="hid" style="display:flex;flex-direction:column;flex:1;min-height:0">
+<header><img src="icon.webp" alt=""><b>मेरा Private Agent</b><button class="g" id="lk">🔒</button></header>
+<main id="mn"></main>
+<nav id="nv"></nav></div>
+<script>
+const API='https://adn-academy-api.onrender.com/api/agent',BASE='https://mumuhammadshamsherali123-arch.github.io/msa-store/';
+const $=s=>document.querySelector(s),E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let K=null,V=null,SALT=null,tab='chat',idle=null,busy=false;
+const b64=u=>btoa(String.fromCharCode(...u)),ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const ls={g:k=>{try{return localStorage.getItem(k)}catch(e){return null}},s:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},d:k=>{try{localStorage.removeItem(k)}catch(e){}}};
+async function derive(pin,salt){const m=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function save(){const iv=crypto.getRandomValues(new Uint8Array(12));const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},K,new TextEncoder().encode(JSON.stringify(V)));ls.s('pa_v',JSON.stringify({s:b64(SALT),i:b64(iv),c:b64(new Uint8Array(c))}))}
+async function open(pin,raw){const o=JSON.parse(raw);const salt=ub(o.s);const k=await derive(pin,salt);const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(o.i)},k,ub(o.c));return{k,salt,v:JSON.parse(new TextDecoder().decode(p))}}
+function lock(){K=null;V=null;clearTimeout(idle);$('#app').classList.add('hid');$('#lock').classList.remove('hid');$('#p1').value='';$('#p2').value='';init()}
+function init(){const has=!!ls.g('pa_v');$('#p2').classList.toggle('hid',has);$('#lm').textContent=has?'अपना PIN डालो':'पहली बार: नया PIN बनाओ (कम से कम 6 अक्षर/अंक). भूल गए तो डेटा वापस नहीं आएगा।';$('#lb').textContent=has?'खोलो':'बनाओ';$('#le').textContent=''}
+$('#lb').onclick=async()=>{const pin=$('#p1').value,has=!!ls.g('pa_v'),er=$('#le');
+ const w=+ls.g('pa_w')||0;if(Date.now()<w){er.textContent='रुको '+Math.ceil((w-Date.now())/1000)+' सेकंड';return}
+ if(pin.length<6){er.textContent='कम से कम 6 अक्षर/अंक';return}
+ er.textContent='…';
+ try{if(!has){if(pin!==$('#p2').value){er.textContent='दोनों PIN अलग हैं';return}SALT=crypto.getRandomValues(new Uint8Array(16));K=await derive(pin,SALT);V={chat:[],notes:[],tasks:[]};await save()}
+ else{const r=await open(pin,ls.g('pa_v'));K=r.k;SALT=r.salt;V=r.v;ls.d('pa_f');ls.d('pa_w')}
+ }catch(e){const f=(+ls.g('pa_f')||0)+1;ls.s('pa_f',f);if(f>=5)ls.s('pa_w',Date.now()+30000*Math.pow(2,Math.min(f-5,8)));er.textContent='गलत PIN';return}
+ $('#lock').classList.add('hid');$('#app').classList.remove('hid');ping();go('chat')};
+$('#p1').onkeydown=$('#p2').onkeydown=e=>{if(e.key==='Enter')$('#lb').click()};
+$('#lk').onclick=lock;
+function ping(){clearTimeout(idle);idle=setTimeout(lock,180000)}
+['click','keydown','touchstart'].forEach(e=>document.addEventListener(e,()=>{if(K)ping()}));
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&K)lock()});
+const T=[['chat','💬','चैट'],['notes','📝','नोट्स'],['tasks','✅','काम'],['apps','📱','मेरे ऐप'],['set','⚙️','सेटिंग']];
+$('#nv').innerHTML=T.map(t=>`<button data-t="${t[0]}">${t[1]}<br>${t[2]}</button>`).join('');
+$('#nv').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
+function go(t){tab=t;document.querySelectorAll('#nv button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));({chat:vChat,notes:vNotes,tasks:vTasks,apps:vApps,set:vSet})[t]()}
+function vChat(){const m=$('#mn');m.innerHTML=`<div id="cl">${V.chat.map(x=>`<div class="b ${x.r==='u'?'u':'a'}">${E(x.t)}</div>`).join('')||'<p class="m">कुछ भी पूछो — ऐप, आइडिया, काम।</p>'}</div><div class="row"><input id="ci" placeholder="लिखो…"><button id="cs">भेजो</button></div><p class="m">ध्यान: सिर्फ चैट का सवाल जवाब के लिए AI सर्वर को जाता है, सर्वर उसे सेव नहीं करता। नोट्स/काम कभी बाहर नहीं जाते।</p>`;m.scrollTop=m.scrollHeight;
+ const send=async()=>{const i=$('#ci'),t=i.value.trim();if(!t||busy)return;busy=true;i.value='';const h=V.chat.slice(-12);V.chat.push({r:'u',t});await save();vChat();
+ let r;try{const x=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:t,history:h}),signal:AbortSignal.timeout(75000)});const j=await x.json();r=j.reply||'जवाब नहीं मिला'}catch(e){r='नेट/सर्वर की दिक्कत, थोड़ी देर बाद फिर कोशिश करो (पहली बार 1 मिनट लग सकता है)।'}
+ if(!K)return;V.chat.push({r:'a',t:r});await save();busy=false;if(tab==='chat')vChat()};
+ $('#cs').onclick=send;$('#ci').onkeydown=e=>{if(e.key==='Enter')send()}}
+function vNotes(){$('#mn').innerHTML=`<textarea id="ni" rows="3" placeholder="नया नोट…"></textarea><div class="row"><button id="na">सेव करो</button></div>`+V.notes.map((n,i)=>`<div class="card"><div class="x" style="white-space:pre-wrap">${E(n)}</div><button class="g" data-d="${i}">🗑</button></div>`).join('');
+ $('#na').onclick=async()=>{const t=$('#ni').value.trim();if(!t)return;V.notes.unshift(t);await save();vNotes()};
+ $('#mn').onclick=async e=>{const b=e.target.closest('[data-d]');if(!b)return;V.notes.splice(+b.dataset.d,1);await save();vNotes()}}
+function vTasks(){$('#mn').innerHTML=`<div class="row"><input id="ti" placeholder="नया काम…"><button id="ta">जोड़ो</button></div>`+V.tasks.map((t,i)=>`<div class="card"><input type="checkbox" style="width:22px" data-c="${i}" ${t.d?'checked':''}><div class="x ${t.d?'done':''}">${E(t.t)}</div><button class="g" data-d="${i}">🗑</button></div>`).join('');
+ $('#ta').onclick=async()=>{const t=$('#ti').value.trim();if(!t)return;V.tasks.unshift({t,d:0});await save();vTasks()};
+ $('#mn').onclick=async e=>{const d=e.target.closest('[data-d]'),c=e.target.closest('[data-c]');if(d)V.tasks.splice(+d.dataset.d,1);else if(c)V.tasks[+c.dataset.c].d=c.checked?1:0;else return;await save();vTasks()}}
+function vApps(){const m=$('#mn');m.innerHTML='<p class="m">तुम्हारे ऐप (MSA Store से)…</p>';const draw=()=>{const L=window.AUTO||[];m.innerHTML=L.length?L.map(a=>`<div class="card"><img class="ic" src="${E(/^http/.test(a.i)?a.i:BASE+a.i)}" alt="" onerror="this.style.visibility='hidden'"><div class="x"><b>${E(a.n)}</b><br><span class="m">${E(a.d||'')}</span></div><a class="bt" href="${E(a.apk)}">APK</a></div>`).join(''):'<p class="m">ऐप लिस्ट नहीं मिली (नेट चेक करो)।</p>';};
+ if(window.AUTO)return draw();const s=document.createElement('script');s.src=BASE+'auto.js?'+Date.now();s.onload=draw;s.onerror=draw;document.head.appendChild(s)}
+function vSet(){$('#mn').innerHTML=`<div class="card"><div class="x"><b>PIN बदलो</b><input id="np" type="password" placeholder="नया PIN (6+)" style="margin-top:6px"></div><button id="cp">बदलो</button></div>
+<div class="card"><div class="x"><b>बैकअप (पहले से एन्क्रिप्टेड)</b><br><span class="m">फाइल में भी बिना PIN कोई पढ़ नहीं सकता</span></div><button id="ex">निकालो</button></div>
+<div class="card"><div class="x"><b>बैकअप वापस डालो</b><br><input id="im" type="file" accept=".json,.pa" style="margin-top:6px"></div></div>
+<div class="card"><div class="x"><b>सब कुछ मिटा दो</b><br><span class="m">नोट्स, चैट, काम, PIN — सब</span></div><button id="er" style="background:var(--er);color:#fff">मिटाओ</button></div><p class="m" id="sm"></p>`;
+ $('#cp').onclick=async()=>{const p=$('#np').value;if(p.length<6){$('#sm').textContent='कम से कम 6';return}SALT=crypto.getRandomValues(new Uint8Array(16));K=await derive(p,SALT);await save();$('#np').value='';$('#sm').textContent='PIN बदल गया'};
+ $('#ex').onclick=()=>{const u=URL.createObjectURL(new Blob([ls.g('pa_v')||''],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='private-agent-backup.pa';a.click()};
+ $('#im').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();try{JSON.parse(t);ls.s('pa_v',t);$('#sm').textContent='वापस डाल दिया। अब लॉक होगा, पुराने बैकअप का PIN डालो';setTimeout(lock,1500)}catch(x){$('#sm').textContent='फाइल सही नहीं'}};
+ $('#er').onclick=()=>{if(confirm('सब कुछ हमेशा के लिए मिट जाएगा। पक्का?')){['pa_v','pa_f','pa_w'].forEach(ls.d);lock()}}}
+init();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
