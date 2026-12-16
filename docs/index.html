@@ -31,7 +31,7 @@ const ls={g:k=>{try{return localStorage.getItem(k)}catch(e){return null}},s:(k,v
 async function derive(pin,salt){const m=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
 async function save(){const iv=crypto.getRandomValues(new Uint8Array(12));const c=await crypto.subtle.encrypt({name:'AES-GCM',iv},K,new TextEncoder().encode(JSON.stringify(V)));ls.s('pa_v',JSON.stringify({s:b64(SALT),i:b64(iv),c:b64(new Uint8Array(c))}))}
 async function open(pin,raw){const o=JSON.parse(raw);const salt=ub(o.s);const k=await derive(pin,salt);const p=await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(o.i)},k,ub(o.c));return{k,salt,v:JSON.parse(new TextDecoder().decode(p))}}
-function lock(){K=null;V=null;clearTimeout(idle);$('#app').classList.add('hid');$('#lock').classList.remove('hid');$('#p1').value='';$('#p2').value='';init()}
+function lock(){stopV();K=null;V=null;clearTimeout(idle);$('#app').classList.add('hid');$('#lock').classList.remove('hid');$('#p1').value='';$('#p2').value='';init()}
 function init(){const has=!!ls.g('pa_v');$('#p2').classList.toggle('hid',has);$('#lm').textContent=has?'अपना PIN डालो':'पहली बार: नया PIN बनाओ (कम से कम 6 अक्षर/अंक). भूल गए तो डेटा वापस नहीं आएगा।';$('#lb').textContent=has?'खोलो':'बनाओ';$('#le').textContent=''}
 $('#lb').onclick=async()=>{const pin=$('#p1').value,has=!!ls.g('pa_v'),er=$('#le');
  const w=+ls.g('pa_w')||0;if(Date.now()<w){er.textContent='रुको '+Math.ceil((w-Date.now())/1000)+' सेकंड';return}
@@ -45,11 +45,11 @@ $('#p1').onkeydown=$('#p2').onkeydown=e=>{if(e.key==='Enter')$('#lb').click()};
 $('#lk').onclick=lock;
 function ping(){clearTimeout(idle);idle=setTimeout(lock,180000)}
 ['click','keydown','touchstart'].forEach(e=>document.addEventListener(e,()=>{if(K)ping()}));
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&K)lock()});
-const T=[['chat','💬','चैट'],['notes','📝','नोट्स'],['tasks','✅','काम'],['apps','📱','मेरे ऐप'],['set','⚙️','सेटिंग']];
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&K&&!picking)lock()});
+const T=[['chat','💬','चैट'],['notes','📝','नोट्स'],['tasks','✅','काम'],['vids','🎬','वीडियो'],['apps','📱','मेरे ऐप'],['set','⚙️','सेटिंग']];
 $('#nv').innerHTML=T.map(t=>`<button data-t="${t[0]}">${t[1]}<br>${t[2]}</button>`).join('');
 $('#nv').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
-function go(t){tab=t;document.querySelectorAll('#nv button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));({chat:vChat,notes:vNotes,tasks:vTasks,apps:vApps,set:vSet})[t]()}
+function go(t){tab=t;document.querySelectorAll('#nv button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));({chat:vChat,notes:vNotes,tasks:vTasks,vids:vVids,apps:vApps,set:vSet})[t]()}
 function vChat(){const m=$('#mn');m.innerHTML=`<div id="cl">${V.chat.map(x=>`<div class="b ${x.r==='u'?'u':'a'}">${E(x.t)}</div>`).join('')||'<p class="m">कुछ भी पूछो — ऐप, आइडिया, काम।</p>'}</div><div class="row"><input id="ci" placeholder="लिखो…"><button id="cs">भेजो</button></div><p class="m">ध्यान: सिर्फ चैट का सवाल जवाब के लिए AI सर्वर को जाता है, सर्वर उसे सेव नहीं करता। नोट्स/काम कभी बाहर नहीं जाते।</p>`;m.scrollTop=m.scrollHeight;
  const send=async()=>{const i=$('#ci'),t=i.value.trim();if(!t||busy)return;busy=true;i.value='';const h=V.chat.slice(-12);V.chat.push({r:'u',t});await save();vChat();
  let r;try{const x=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:t,history:h}),signal:AbortSignal.timeout(75000)});const j=await x.json();r=j.reply||'जवाब नहीं मिला'}catch(e){r='नेट/सर्वर की दिक्कत, थोड़ी देर बाद फिर कोशिश करो (पहली बार 1 मिनट लग सकता है)।'}
@@ -70,6 +70,27 @@ function vSet(){$('#mn').innerHTML=`<div class="card"><div class="x"><b>PIN ब�
  $('#cp').onclick=async()=>{const p=$('#np').value;if(p.length<6){$('#sm').textContent='कम से कम 6';return}SALT=crypto.getRandomValues(new Uint8Array(16));K=await derive(p,SALT);await save();$('#np').value='';$('#sm').textContent='PIN बदल गया'};
  $('#ex').onclick=()=>{const u=URL.createObjectURL(new Blob([ls.g('pa_v')||''],{type:'application/json'})),a=document.createElement('a');a.href=u;a.download='private-agent-backup.pa';a.click()};
  $('#im').onchange=async e=>{const f=e.target.files[0];if(!f)return;const t=await f.text();try{JSON.parse(t);ls.s('pa_v',t);$('#sm').textContent='वापस डाल दिया। अब लॉक होगा, पुराने बैकअप का PIN डालो';setTimeout(lock,1500)}catch(x){$('#sm').textContent='फाइल सही नहीं'}};
- $('#er').onclick=()=>{if(confirm('सब कुछ हमेशा के लिए मिट जाएगा। पक्का?')){['pa_v','pa_f','pa_w'].forEach(ls.d);lock()}}}
+ $('#er').onclick=()=>{if(confirm('सब कुछ हमेशा के लिए मिट जाएगा। पक्का?')){['pa_v','pa_f','pa_w'].forEach(ls.d);try{indexedDB.deleteDatabase('pa_vid')}catch(x){}lock()}}}
+let picking=false,curUrl=null;
+function stopV(){if(curUrl){URL.revokeObjectURL(curUrl);curUrl=null}}
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('pa_vid',1);r.onupgradeneeded=()=>r.result.createObjectStore('c');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=(db,m,f)=>new Promise((ok,no)=>{const t=db.transaction('c',m),r=f(t.objectStore('c'));t.oncomplete=()=>ok(r&&r.result);t.onerror=()=>no(t.error)});
+async function dk(){V.vids=V.vids||[];if(!V.dk){const k=await crypto.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);V.dk=b64(new Uint8Array(await crypto.subtle.exportKey('raw',k)));await save()}return crypto.subtle.importKey('raw',ub(V.dk),'AES-GCM',false,['encrypt','decrypt'])}
+const CH=4*1024*1024;
+async function addVid(f,say){const key=await dk(),db=await idb(),id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),n=Math.ceil(f.size/CH)||1;
+ for(let i=0;i<n;i++){const buf=await f.slice(i*CH,(i+1)*CH).arrayBuffer(),iv=crypto.getRandomValues(new Uint8Array(12)),c=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,buf),o=new Uint8Array(12+c.byteLength);o.set(iv);o.set(new Uint8Array(c),12);await tx(db,'readwrite',s=>s.put(o.buffer,id+':'+i));say(f.name+' '+Math.round((i+1)/n*100)+'%')}
+ V.vids.unshift({id,n:f.name,s:f.size,c:n,t:f.type||'video/mp4'});await save()}
+async function getVid(id){const m=V.vids.find(x=>x.id===id),key=await dk(),db=await idb(),parts=[];
+ for(let i=0;i<m.c;i++){const o=new Uint8Array(await tx(db,'readonly',s=>s.get(id+':'+i)));parts.push(await crypto.subtle.decrypt({name:'AES-GCM',iv:o.slice(0,12)},key,o.slice(12)))}
+ stopV();curUrl=URL.createObjectURL(new Blob(parts,{type:m.t}));return curUrl}
+async function delVid(id){const m=V.vids.find(x=>x.id===id),db=await idb();for(let i=0;i<m.c;i++)await tx(db,'readwrite',s=>s.delete(id+':'+i));V.vids=V.vids.filter(x=>x.id!==id);await save()}
+function vVids(){V.vids=V.vids||[];stopV();
+ $('#mn').innerHTML=`<p class="m">🔒 यहाँ रखे वीडियो इसी फोन में एन्क्रिप्ट होकर रहते हैं। कोई सर्वर, इंटरनेट या अपलोड नहीं। बिना PIN के कोई नहीं देख सकता।</p><div id="pv"></div><input id="vf" type="file" accept="video/*" multiple><p class="m" id="vs"></p>`+V.vids.map(v=>`<div class="card"><div class="x"><b>${E(v.n)}</b><br><span class="m">${(v.s/1048576).toFixed(1)} MB</span></div><button data-p="${v.id}">▶</button><button class="g" data-x="${v.id}">🗑</button></div>`).join('')+`<p class="m">⚠️ सेव करने के बाद असली वीडियो गैलरी में बचा रहता है, उसे खुद गैलरी से डिलीट कर दो। ऐप हटाने या उसका डेटा क्लियर करने पर ये वीडियो मिट जाएंगे। बैकअप फाइल में वीडियो शामिल नहीं होते। बड़े वीडियो (1 GB+) चलाने में समय लग सकता है।</p>`;
+ const f=$('#vf');f.onclick=()=>{picking=true};
+ f.onchange=async()=>{const fs=[...f.files];setTimeout(()=>picking=false,2000);if(!fs.length)return;try{for(const x of fs)await addVid(x,t=>{$('#vs')&&($('#vs').textContent='सेव हो रहा… '+t)})}catch(e){if($('#vs'))$('#vs').textContent='सेव नहीं हो सका (जगह कम होगी?)';return}if(tab==='vids')vVids()};
+ $('#mn').onclick=async e=>{const p=e.target.closest('[data-p]'),x=e.target.closest('[data-x]');
+  if(p){$('#vs').textContent='खुल रहा है…';try{const u=await getVid(p.dataset.p);$('#pv').innerHTML=`<video controls playsinline autoplay style="width:100%;border-radius:12px;background:#000" src="${u}"></video>`;$('#vs').textContent='';$('#pv video').ontimeupdate=ping;$('#pv').scrollIntoView()}catch(err){$('#vs').textContent='वीडियो नहीं खुला'}}
+  else if(x&&confirm('यह वीडियो यहाँ से हमेशा के लिए मिट जाएगा। पक्का?')){await delVid(x.dataset.x);vVids()}}}
+window.addEventListener('focus',()=>setTimeout(()=>{picking=false},2000));
 init();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
