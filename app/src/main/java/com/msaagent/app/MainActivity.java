@@ -9,10 +9,20 @@ import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
+import android.webkit.ValueCallback;
 import android.webkit.WebViewClient;
 
 public class MainActivity extends Activity {
     private WebView webView;
+    private ValueCallback<Uri[]> fcb;
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        if (req == 77 && fcb != null) {
+            fcb.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
+            fcb = null;
+        } else super.onActivityResult(req, res, data);
+    }
 
     private void openOutside(String url) {
         try {
@@ -51,7 +61,16 @@ public class MainActivity extends Activity {
                 openOutside(url);
             }
         });
-        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams p) {
+                if (fcb != null) fcb.onReceiveValue(null);
+                fcb = cb;
+                try { startActivityForResult(p.createIntent(), 77); }
+                catch (Exception e) { fcb = null; return false; }
+                return true;
+            }
+        });
         if (savedInstanceState != null) webView.restoreState(savedInstanceState);
         else webView.loadUrl("file:///android_asset/www/index.html");
     }
