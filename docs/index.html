@@ -50,11 +50,11 @@ const T=[['chat','💬','चैट'],['notes','📝','नोट्स'],['tasks'
 $('#nv').innerHTML=T.map(t=>`<button data-t="${t[0]}">${t[1]}<br>${t[2]}</button>`).join('');
 $('#nv').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.t)};
 function go(t){tab=t;document.querySelectorAll('#nv button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));({chat:vChat,notes:vNotes,tasks:vTasks,vids:vVids,apps:vApps,set:vSet})[t]()}
-function vChat(){const m=$('#mn');m.innerHTML=`<div id="cl">${V.chat.map(x=>`<div class="b ${x.r==='u'?'u':'a'}">${E(x.t)}</div>`).join('')||'<p class="m">कुछ भी पूछो — ऐप, आइडिया, काम।</p>'}</div><div class="row"><input id="ci" placeholder="लिखो…"><button id="cs">भेजो</button></div><p class="m">ध्यान: सिर्फ चैट का सवाल जवाब के लिए AI सर्वर को जाता है, सर्वर उसे सेव नहीं करता। नोट्स/काम कभी बाहर नहीं जाते।</p>`;m.scrollTop=m.scrollHeight;
+function vChat(){const m=$('#mn');m.innerHTML=`<div id="cl">${V.chat.map(x=>`<div class="b ${x.r==='u'?'u':'a'}">${E(x.t)}${x.k&&IM[x.k]?'<img src="'+IM[x.k]+'" style="width:100%;border-radius:10px;margin-top:6px">':''}</div>`).join('')||'<p class="m">कुछ भी पूछो — ऐप, आइडिया, काम।</p>'}</div><div class="row"><button class="g" id="cm">🎤</button><input id="ci" placeholder="बोलो या लिखो…"><button id="cs">भेजो</button></div><div class="row"><button class="g" id="cg">🖼 तस्वीर बनाओ</button><button class="g" id="cv">${SP?'🔊 आवाज़ चालू':'🔇 आवाज़ बंद'}</button></div><p class="m">ध्यान: सिर्फ चैट का सवाल जवाब के लिए AI सर्वर को जाता है, सर्वर उसे सेव नहीं करता। नोट्स/काम कभी बाहर नहीं जाते।</p>`;m.scrollTop=m.scrollHeight;
  const send=async()=>{const i=$('#ci'),t=i.value.trim();if(!t||busy)return;busy=true;i.value='';const h=V.chat.slice(-12);V.chat.push({r:'u',t});await save();vChat();
  let r;try{const x=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:t,history:h}),signal:AbortSignal.timeout(75000)});const j=await x.json();r=j.reply||'जवाब नहीं मिला'}catch(e){r='नेट/सर्वर की दिक्कत, थोड़ी देर बाद फिर कोशिश करो (पहली बार 1 मिनट लग सकता है)।'}
- if(!K)return;V.chat.push({r:'a',t:r});await save();busy=false;if(tab==='chat')vChat()};
- $('#cs').onclick=send;$('#ci').onkeydown=e=>{if(e.key==='Enter')send()}}
+ if(!K)return;V.chat.push({r:'a',t:r});await save();busy=false;if(tab==='chat')vChat();if(SP)speak(r)};
+ $('#cs').onclick=send;$('#ci').onkeydown=e=>{if(e.key==='Enter')send()};$('#cm').onclick=mic;$('#cg').onclick=genImg;$('#cv').onclick=()=>{SP=!SP;ls.s('pa_sp',SP?'1':'0');if(!SP)stopSp();vChat()}}
 function vNotes(){$('#mn').innerHTML=`<textarea id="ni" rows="3" placeholder="नया नोट…"></textarea><div class="row"><button id="na">सेव करो</button></div>`+V.notes.map((n,i)=>`<div class="card"><div class="x" style="white-space:pre-wrap">${E(n)}</div><button class="g" data-d="${i}">🗑</button></div>`).join('');
  $('#na').onclick=async()=>{const t=$('#ni').value.trim();if(!t)return;V.notes.unshift(t);await save();vNotes()};
  $('#mn').onclick=async e=>{const b=e.target.closest('[data-d]');if(!b)return;V.notes.splice(+b.dataset.d,1);await save();vNotes()}}
@@ -92,5 +92,15 @@ function vVids(){V.vids=V.vids||[];stopV();
   if(p){$('#vs').textContent='खुल रहा है…';try{const u=await getVid(p.dataset.p);$('#pv').innerHTML=`<video controls playsinline autoplay style="width:100%;border-radius:12px;background:#000" src="${u}"></video>`;$('#vs').textContent='';$('#pv video').ontimeupdate=ping;$('#pv').scrollIntoView()}catch(err){$('#vs').textContent='वीडियो नहीं खुला'}}
   else if(x&&confirm('यह वीडियो यहाँ से हमेशा के लिए मिट जाएगा। पक्का?')){await delVid(x.dataset.x);vVids()}}}
 window.addEventListener('focus',()=>setTimeout(()=>{picking=false},2000));
+let SP=ls.g('pa_sp')!=='0',IM={},au=null;
+function stopSp(){if(au){au.pause();au=null}}
+async function speak(t){stopSp();try{const lg=/[\u0600-\u06FF]/.test(t)?'ur':'hi';const x=await fetch(API.replace('/agent','/tts'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t.slice(0,600),lang:lg}),signal:AbortSignal.timeout(60000)});if(!x.ok)return;const b=await x.blob();au=new Audio(URL.createObjectURL(b));au.play().catch(()=>{})}catch(e){}}
+function vmsg(t){const e=$('#cl');if(!e)return;const o=$('#vm');if(o)o.remove();const d=document.createElement('div');d.className='m';d.id='vm';d.textContent=t;e.appendChild(d);$('#mn').scrollTop=$('#mn').scrollHeight}
+function mic(){stopSp();if(window.AndroidVoice){picking=true;setTimeout(()=>{picking=false},6000);AndroidVoice.listen('hi-IN');vmsg('🎤 सुन रहा हूँ… बोलो')}else if(window.webkitSpeechRecognition){const r=new webkitSpeechRecognition();r.lang='hi-IN';r.onresult=e=>onVoice(e.results[0][0].transcript);r.onerror=()=>vmsg('माइक नहीं चला');r.start();vmsg('🎤 सुन रहा हूँ…')}else vmsg('इस फोन में आवाज़ पहचान नहीं है')}
+window.onVoice=t=>{if(!K)return;if(tab!=='chat')go('chat');const i=$('#ci');if(i){i.value=t;$('#cs').click()}};
+window.onVoiceErr=c=>vmsg(c==='perm'?'माइक की अनुमति दो, फिर 🎤 दबाओ':'आवाज़ नहीं पकड़ी ('+c+'), फिर कोशिश करो');
+async function genImg(){const i=$('#ci'),p=i.value.trim();if(!p)return vmsg('पहले लिखो या बोलो कि कौन सी तस्वीर बनानी है');if(busy)return;busy=true;i.value='';V.chat.push({r:'u',t:'🖼 '+p});await save();vChat();vmsg('तस्वीर बन रही है… (30 सेकंड तक)');
+ let m;try{const x=await fetch(API.replace('/agent','/image'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p}),signal:AbortSignal.timeout(100000)});const j=await x.json();if(!j.img)throw 0;const k='i'+Date.now();IM[k]='data:'+j.mime+';base64,'+j.img;m={r:'a',t:'तस्वीर तैयार:',k}}catch(e){m={r:'a',t:'तस्वीर नहीं बन सकी, थोड़ी देर बाद फिर कोशिश करो।'}}
+ if(!K)return;V.chat.push(m);await save();busy=false;if(tab==='chat')vChat()}
 init();if('serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script></body></html>
