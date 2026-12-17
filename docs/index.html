@@ -14,6 +14,7 @@ main{flex:1;overflow:auto;padding:12px 16px}nav{display:flex;border-top:1px soli
 .row{display:flex;gap:8px;margin:8px 0}.card{background:var(--c);border-radius:14px;padding:12px;margin:8px 0;display:flex;gap:10px;align-items:center}.card .x{flex:1;min-width:0}
 .ic{width:48px;height:48px;border-radius:12px;background:#243049;object-fit:cover}a.bt{background:var(--a);color:#1a1300;padding:7px 12px;border-radius:10px;text-decoration:none;font-weight:600;font-size:14px}
 .done{text-decoration:line-through;color:var(--m)}
+#fab{position:fixed;right:16px;bottom:132px;width:56px;height:56px;border-radius:50%;font-size:34px;line-height:1;padding:0;box-shadow:0 4px 14px #000a;z-index:5}
 </style></head><body>
 <div id="lock"><img src="icon.webp" alt=""><h2>SAK Agent</h2><p class="m" id="lm"></p>
 <input id="p1" type="password" autocomplete="off" placeholder="PIN / पासवर्ड"><input id="p2" class="hid" type="password" autocomplete="off" placeholder="दोबारा लिखो">
@@ -21,7 +22,7 @@ main{flex:1;overflow:auto;padding:12px 16px}nav{display:flex;border-top:1px soli
 <div id="app" class="hid" style="display:flex;flex-direction:column;flex:1;min-height:0">
 <header><img src="icon.webp" alt=""><b>SAK Agent</b><button class="g" id="lk">🔒</button></header>
 <main id="mn"></main>
-<nav id="nv"></nav></div>
+<nav id="nv"></nav><button id="fab" title="गैलरी से फोटो/वीडियो छुपाओ">＋</button><input id="gf" type="file" accept="image/*,video/*" multiple class="hid"></div>
 <script>
 const API='https://adn-academy-api.onrender.com/api/agent',BASE='https://mumuhammadshamsherali123-arch.github.io/msa-store/';
 const $=s=>document.querySelector(s),E=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -85,13 +86,17 @@ async function getVid(id){const m=V.vids.find(x=>x.id===id),key=await dk(),db=aw
  stopV();curUrl=URL.createObjectURL(new Blob(parts,{type:m.t}));return curUrl}
 async function delVid(id){const m=V.vids.find(x=>x.id===id),db=await idb();for(let i=0;i<m.c;i++)await tx(db,'readwrite',s=>s.delete(id+':'+i));V.vids=V.vids.filter(x=>x.id!==id);await save()}
 function vVids(){V.vids=V.vids||[];stopV();
- $('#mn').innerHTML=`<p class="m">🔒 यहाँ रखे वीडियो इसी फोन में एन्क्रिप्ट होकर रहते हैं। कोई सर्वर, इंटरनेट या अपलोड नहीं। बिना PIN के कोई नहीं देख सकता।</p><div id="pv"></div><input id="vf" type="file" accept="video/*" multiple><p class="m" id="vs"></p>`+V.vids.map(v=>`<div class="card"><div class="x"><b>${E(v.n)}</b><br><span class="m">${(v.s/1048576).toFixed(1)} MB</span></div><button data-p="${v.id}">▶</button><button class="g" data-x="${v.id}">🗑</button></div>`).join('')+`<p class="m">⚠️ सेव करने के बाद असली वीडियो गैलरी में बचा रहता है, उसे खुद गैलरी से डिलीट कर दो। ऐप हटाने या उसका डेटा क्लियर करने पर ये वीडियो मिट जाएंगे। बैकअप फाइल में वीडियो शामिल नहीं होते। बड़े वीडियो (1 GB+) चलाने में समय लग सकता है।</p>`;
+ $('#mn').innerHTML=`<p class="m">🔒 यहाँ रखे फोटो और वीडियो इसी फोन में एन्क्रिप्ट होकर रहते हैं। कोई सर्वर, इंटरनेट या अपलोड नहीं। बिना PIN के कोई नहीं देख सकता।</p><div id="pv"></div><input id="vf" type="file" accept="image/*,video/*" multiple><p class="m" id="vs"></p>`+V.vids.map(v=>`<div class="card"><div class="x"><b>${E(v.n)}</b><br><span class="m">${(v.s/1048576).toFixed(1)} MB</span></div><button data-p="${v.id}">▶</button><button class="g" data-x="${v.id}">🗑</button></div>`).join('')+`<p class="m">⚠️ सेव करने के बाद असली फोटो/वीडियो गैलरी में बचा रहता है, उसे खुद गैलरी से डिलीट कर दो। ऐप हटाने या उसका डेटा क्लियर करने पर ये वीडियो मिट जाएंगे। बैकअप फाइल में वीडियो शामिल नहीं होते। बड़े वीडियो (1 GB+) चलाने में समय लग सकता है।</p>`;
  const f=$('#vf');f.onclick=()=>{picking=true};
  f.onchange=async()=>{const fs=[...f.files];setTimeout(()=>picking=false,2000);if(!fs.length)return;try{for(const x of fs)await addVid(x,t=>{$('#vs')&&($('#vs').textContent='सेव हो रहा… '+t)})}catch(e){if($('#vs'))$('#vs').textContent='सेव नहीं हो सका (जगह कम होगी?)';return}if(tab==='vids')vVids()};
  $('#mn').onclick=async e=>{const p=e.target.closest('[data-p]'),x=e.target.closest('[data-x]');
-  if(p){$('#vs').textContent='खुल रहा है…';try{const u=await getVid(p.dataset.p);$('#pv').innerHTML=`<video controls playsinline autoplay style="width:100%;border-radius:12px;background:#000" src="${u}"></video>`;$('#vs').textContent='';$('#pv video').ontimeupdate=ping;$('#pv').scrollIntoView()}catch(err){$('#vs').textContent='वीडियो नहीं खुला'}}
+  if(p){$('#vs').textContent='खुल रहा है…';try{const u=await getVid(p.dataset.p);const im=(V.vids.find(z=>z.id===p.dataset.p).t||'').startsWith('image');$('#pv').innerHTML=im?`<img style="width:100%;border-radius:12px" src="${u}">`:`<video controls playsinline autoplay style="width:100%;border-radius:12px;background:#000" src="${u}"></video>`;$('#vs').textContent='';if(!im)$('#pv video').ontimeupdate=ping;$('#pv').scrollIntoView()}catch(err){$('#vs').textContent='वीडियो नहीं खुला'}}
   else if(x&&confirm('यह वीडियो यहाँ से हमेशा के लिए मिट जाएगा। पक्का?')){await delVid(x.dataset.x);vVids()}}}
 window.addEventListener('focus',()=>setTimeout(()=>{picking=false},2000));
+$('#fab').onclick=()=>{picking=true;$('#gf').click()};
+$('#gf').onchange=async()=>{const f=$('#gf'),fs=[...f.files];f.value='';setTimeout(()=>picking=false,2000);if(!fs.length||!K)return;go('vids');
+ try{for(const x of fs)await addVid(x,t=>{$('#vs')&&($('#vs').textContent='छुप रहा है… '+t)})}catch(e){if($('#vs'))$('#vs').textContent='सेव नहीं हो सका (जगह कम होगी?)';return}
+ if(tab==='vids'){vVids();$('#vs').textContent='✅ छुप गया। अब असली फोटो/वीडियो गैलरी से डिलीट कर दो।'}};
 let SP=ls.g('pa_sp')!=='0',IM={},au=null;
 function stopSp(){if(au){au.pause();au=null}}
 async function speak(t){stopSp();try{const lg=/[\u0600-\u06FF]/.test(t)?'ur':'hi';const x=await fetch(API.replace('/agent','/tts'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t.slice(0,600),lang:lg}),signal:AbortSignal.timeout(60000)});if(!x.ok)return;const b=await x.blob();au=new Audio(URL.createObjectURL(b));au.play().catch(()=>{})}catch(e){}}
