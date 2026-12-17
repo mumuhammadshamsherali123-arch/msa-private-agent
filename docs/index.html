@@ -94,9 +94,13 @@ function vVids(){V.vids=V.vids||[];stopV();
   else if(x&&confirm('यह वीडियो यहाँ से हमेशा के लिए मिट जाएगा। पक्का?')){await delVid(x.dataset.x);vVids()}}}
 window.addEventListener('focus',()=>setTimeout(()=>{picking=false},2000));
 $('#fab').onclick=()=>{picking=true;$('#gf').click()};
-$('#gf').onchange=async()=>{const f=$('#gf'),fs=[...f.files];f.value='';setTimeout(()=>picking=false,2000);if(!fs.length||!K)return;go('vids');
- try{for(const x of fs)await addVid(x,t=>{$('#vs')&&($('#vs').textContent='छुप रहा है… '+t)})}catch(e){if($('#vs'))$('#vs').textContent='सेव नहीं हो सका (जगह कम होगी?)';return}
- if(tab==='vids'){vVids();$('#vs').textContent='✅ छुप गया। अब असली फोटो/वीडियो गैलरी से डिलीट कर दो।'}};
+$('#gf').onchange=async()=>{const f=$('#gf'),fs=[...f.files];setTimeout(()=>picking=false,2000);if(!fs.length||!K){f.value='';return}go('vids');
+ const st=t=>{const s=$('#vs');if(s)s.textContent=t};
+ st('मिली: '+fs.length+' फाइल — '+fs.map(x=>x.name+' ('+(x.size/1048576).toFixed(1)+' MB)').join(', '));
+ let ok=0,bad='';
+ for(const x of fs){try{await addVid(x,t=>st('छुप रहा है… '+t));ok++}catch(e){bad=(e&&(e.name+': '+e.message))||'अज्ञात'}}
+ f.value='';
+ if(tab==='vids'){vVids();st((ok?'✅ '+ok+' छुप गई। अब असली फाइल गैलरी से डिलीट कर दो। ':'')+(bad?'❌ दिक्कत: '+bad:''))}};
 let SP=ls.g('pa_sp')!=='0',IM={},au=null;
 function stopSp(){if(au){au.pause();au=null}}
 async function speak(t){stopSp();try{const lg=/[\u0600-\u06FF]/.test(t)?'ur':'hi';const x=await fetch(API.replace('/agent','/tts'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t.slice(0,600),lang:lg}),signal:AbortSignal.timeout(60000)});if(!x.ok)return;const b=await x.blob();au=new Audio(URL.createObjectURL(b));au.play().catch(()=>{})}catch(e){}}
